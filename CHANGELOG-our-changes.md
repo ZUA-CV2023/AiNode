@@ -614,6 +614,8 @@ CI 测试门禁(run #9)首次真实运行失败:前端 typecheck/test job 通过
 - 本地全量 `go test ./...` 另有 controller `TestAuditDatabaseMatrix/sqlite`(Windows 上 TempDir 删除仍被打开的 audit.db 占用,CI Linux 无此问题)和 service `TestObserveChannelAffinityUsageCacheByRelayFormat_MixedMode`(依赖全局计数、受同包其它用例顺序影响)失败;两者与本次改动无关,单独运行或 CI run #9 均通过。
 - 待重新 push 后由 CI run #11 验证。
 
+> 结果:CI run #11 全部通过,v1.0.0-rc.43_fd777f0 已构建并推送。
+
 ---
 
 ## 新增的本地部署文件
@@ -679,7 +681,7 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-10-31 | `v1.0.0-rc.43+ce99081` | 修改 12;CI run #6 构建成功 |
 | 2026-11-02 | `v1.0.0-rc.43+c438989` | 修改 13、14;CI run #7 构建成功(`4341d92` 无单独运行) |
 | 2026-11-07 | `v1.0.0-rc.43+bbd9a0f` | 修改 15;CI run #8 构建成功;当前线上版本,容器 healthy |
-| 2026-11-09 | 待构建 | 修改 16;CI 测试门禁,首次真实运行 run #9 门禁失败(见修改 19) |
-| 2026-11-19 | 待构建 | 修改 17;站内用户反馈(用户入口 + 后台管理),随 `a905274` 推送 |
+| 2026-11-09 | 待构建 | 修改 16;CI 测试门禁,run #11 验证通过 |
+| 2026-11-19 | 待构建 | 修改 17;站内用户反馈(用户入口 + 后台管理),随 `a905274` 推送,run #9 门禁失败,修复见修改 19 |
 | 2026-11-20 | 待构建 | 修改 18;后台反馈列表/详情显示用户身份,随 `a905274` 推送 |
-| 2026-11-20 | 待构建 | 修改 19;修复 run #9 暴露的路由规则与测试库 DSN 问题,待重新推送 |
+| 2026-11-20 | `v1.0.0-rc.43+fd777f0` | 修改 19;修复 run #9/#10 暴露的路由规则、测试库 DSN 与 `_txlock` 死锁问题;CI run #11 构建成功,镜像 tag `v1.0.0-rc.43_fd777f0`,digest `sha256:0a26c5f9bad2ded187994704ddba85a9c467a12e277eb0660da6274b45f7b9cf`,待部署 |
