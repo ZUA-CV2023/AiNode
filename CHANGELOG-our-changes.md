@@ -653,6 +653,8 @@ CI run #12 后端测试失败于 `TestSecurityAccountDeletionConcurrentRequestsH
 - 本地 root 全量中 `relay/channel` 两个 HTTP/2 用例与 `service` 的 affinity 用例在 Windows 失败;在干净 `346f042` worktree 上同样复现,且 CI run #12 这两个包均通过,属本地环境问题,与本次改动无关。
 - 尚未 push。
 
+> 结果:随 `fd3919d` 推送,CI run #13 全部通过,v1.0.0-rc.43_fd3919d 已构建并推送。
+
 ---
 
 ## 新增的本地部署文件
@@ -722,4 +724,4 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-11-19 | 待构建 | 修改 17;站内用户反馈(用户入口 + 后台管理),随 `a905274` 推送,run #9 门禁失败,修复见修改 19 |
 | 2026-11-20 | 待构建 | 修改 18;后台反馈列表/详情显示用户身份,随 `a905274` 推送 |
 | 2026-11-20 | `v1.0.0-rc.43+fd777f0` | 修改 19;修复 run #9/#10 暴露的路由规则、测试库 DSN 与 `_txlock` 死锁问题;CI run #11 构建成功,镜像 tag `v1.0.0-rc.43_fd777f0`,digest `sha256:0a26c5f9bad2ded187994704ddba85a9c467a12e277eb0660da6274b45f7b9cf`,待部署 |
-| 2026-11-26 | 待构建 | 修改 20;修复 run #12 并发删除用例失败(deferred BEGIN 快照冲突),补 `AcSearchWholeWord` 回归测试;基于 `346f042`,尚未 push |
+| 2026-11-26 | `v1.0.0-rc.43+fd3919d` | 修改 20;修复 run #12 并发删除用例失败(deferred BEGIN 快照冲突),补 `AcSearchWholeWord` 回归测试;基于同事 `346f042`;CI run #13 构建成功,镜像 tag `v1.0.0-rc.43_fd3919d`,digest `sha256:dbb40f6810dfe427c6c2bbe96cf13c04b1f5135ef457a1e7c4b504917a583577`,待部署 |
