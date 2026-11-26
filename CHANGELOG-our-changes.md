@@ -618,6 +618,43 @@ CI 测试门禁(run #9)首次真实运行失败:前端 typecheck/test job 通过
 
 ---
 
+## 修改 20:修复 CI run #12 并发删除用例失败并补敏感词整词匹配测试
+
+**类型**:修改源码(测试辅助函数)+ 新增测试
+**日期**:2026-11-26
+**文件**
+
+- `controller/access_token_audit_test.go`
+- `controller/security_enrollment_test.go`
+- `service/str_test.go`(新增)
+
+**内容**
+
+1. 把测试库构造拆成 `newAuditTestDatabaseWithTxLock` / `newAuditTestDatabaseWithImmediateTx`:默认仍用 deferred BEGIN,安全相关测试(`setupSecurityEnrollmentTest`)改走 `_txlock=immediate`,与生产 DSN 一致。
+2. 新增 `service/str_test.go`,覆盖同事提交 `346f042` 引入的 `AcSearchWholeWord`:英文整词命中、词内片段/下划线/数字边界不命中、标点与中文字符作为边界、中文敏感词命中,以及返回命中词列表。
+
+**原因**
+
+CI run #12 后端测试失败于 `TestSecurityAccountDeletionConcurrentRequestsHaveOneWinner`:两个并发 `DELETE /api/user/self` 在 deferred BEGIN 下读到同一快照,写时返回 `SQLITE_BUSY`(快照冲突,busy_timeout 不生效),期望 1 个成功者、实际 0。与 `346f042` 的敏感词改动无关:该 run 中 relay 与 service 的敏感词相关用例全部通过;本次同时补上整词匹配的回归测试以固定该行为。
+
+**影响**
+
+- 仅测试辅助函数与新增测试,不改生产 DSN、不改敏感词拦截与计费逻辑;英文敏感词仍按整词匹配,拦截仍为 400 + 不重试。
+- 后续并发事务 handler 的测试需要 immediate 变体时,使用 `newAuditTestDatabaseWithImmediateTx`。
+
+**验证**
+
+- `go build ./...` 通过。
+- `go test ./controller -run TestSecurityAccountDeletionConcurrentRequestsHaveOneWinner -count=30` 通过。
+- `go test ./controller -run TestManageUserQuotaConcurrentSnapshots -count=5` 通过(避免 immediate 后屏障死锁回归)。
+- `go test ./controller -count=1 -skip TestAuditDatabaseMatrix` 通过(166s)。
+- `go test ./service -run TestAcSearchWholeWord -count=1` 通过。
+- `relaykit`、`tokenkit` 模块全量通过。
+- 本地 root 全量中 `relay/channel` 两个 HTTP/2 用例与 `service` 的 affinity 用例在 Windows 失败;在干净 `346f042` worktree 上同样复现,且 CI run #12 这两个包均通过,属本地环境问题,与本次改动无关。
+- 尚未 push。
+
+---
+
 ## 新增的本地部署文件
 
 以下文件为本 fork 新增,不属于上游:
@@ -685,3 +722,4 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-11-19 | 待构建 | 修改 17;站内用户反馈(用户入口 + 后台管理),随 `a905274` 推送,run #9 门禁失败,修复见修改 19 |
 | 2026-11-20 | 待构建 | 修改 18;后台反馈列表/详情显示用户身份,随 `a905274` 推送 |
 | 2026-11-20 | `v1.0.0-rc.43+fd777f0` | 修改 19;修复 run #9/#10 暴露的路由规则、测试库 DSN 与 `_txlock` 死锁问题;CI run #11 构建成功,镜像 tag `v1.0.0-rc.43_fd777f0`,digest `sha256:0a26c5f9bad2ded187994704ddba85a9c467a12e277eb0660da6274b45f7b9cf`,待部署 |
+| 2026-11-26 | 待构建 | 修改 20;修复 run #12 并发删除用例失败(deferred BEGIN 快照冲突),补 `AcSearchWholeWord` 回归测试;基于 `346f042`,尚未 push |
