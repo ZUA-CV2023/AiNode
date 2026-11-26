@@ -830,15 +830,32 @@ func (releasedAuditLog) TableName() string { return "logs" }
 // instance. They never drop databases or tables supplied through an environment variable.
 func newAuditTestDatabase(t *testing.T, kind, dsn string) (*gorm.DB, string) {
 	t.Helper()
+	return newAuditTestDatabaseWithTxLock(t, kind, dsn, false)
+}
+
+// newAuditTestDatabaseWithImmediateTx opens the disposable database with the
+// production BEGIN IMMEDIATE behaviour, so concurrent writers queue on the busy
+// timeout instead of failing with SQLITE_BUSY against a stale read snapshot.
+// Use it for tests whose handlers run concurrent transactions.
+func newAuditTestDatabaseWithImmediateTx(t *testing.T, kind, dsn string) (*gorm.DB, string) {
+	t.Helper()
+	return newAuditTestDatabaseWithTxLock(t, kind, dsn, true)
+}
+
+func newAuditTestDatabaseWithTxLock(t *testing.T, kind, dsn string, immediateTx bool) (*gorm.DB, string) {
+	t.Helper()
 	if kind == "sqlite" {
 		path := t.TempDir() + "/audit.db"
-		// Reuse the production pragmas: WAL keeps readers unlocked and the busy
-		// timeout serializes concurrent writers instead of failing with
-		// SQLITE_BUSY. BEGIN IMMEDIATE is deliberately left out: the quota
-		// snapshot test holds a barrier inside the first query of two
-		// transactions, which only both reach with deferred BEGIN.
-		dsn := path + "?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)"
-		db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
+		// WAL keeps readers unlocked and the busy timeout serializes concurrent
+		// writers instead of failing with SQLITE_BUSY. BEGIN IMMEDIATE is opt-in:
+		// it matches production, but the quota snapshot test holds a barrier
+		// inside the first query of two transactions, which only both reach with
+		// deferred BEGIN.
+		query := "?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)"
+		if immediateTx {
+			query += "&_txlock=immediate"
+		}
+		db, err := gorm.Open(sqlite.Open(path+query), &gorm.Config{})
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			if connection, err := db.DB(); err == nil {
