@@ -150,3 +150,43 @@ func AcSearch(findText string, dict []string, stopImmediately bool) (bool, []str
 	}
 	return false, nil
 }
+
+// AcSearchWholeWord 与 AcSearch 相同，但要求命中位置两侧都不是 ASCII 单词字符
+// （字母、数字、下划线）；中文等非 ASCII 字符视为边界，中文命中行为不变。
+func AcSearchWholeWord(findText string, dict []string) (bool, []string) {
+	if len(dict) == 0 || len(findText) == 0 {
+		return false, nil
+	}
+	m := getOrBuildAC(dict)
+	if m == nil {
+		return false, nil
+	}
+	runes := []rune(findText)
+	hits := m.MultiPatternSearch(runes, false)
+	words := make([]string, 0, len(hits))
+	for _, hit := range hits {
+		start := hit.Pos
+		end := start + len(hit.Word)
+		if start < 0 || end > len(runes) {
+			continue
+		}
+		if start > 0 && isASCIIWordRune(runes[start-1]) {
+			continue
+		}
+		if end < len(runes) && isASCIIWordRune(runes[end]) {
+			continue
+		}
+		words = append(words, string(hit.Word))
+	}
+	if len(words) == 0 {
+		return false, nil
+	}
+	return true, words
+}
+
+func isASCIIWordRune(r rune) bool {
+	return r == '_' ||
+		(r >= '0' && r <= '9') ||
+		(r >= 'a' && r <= 'z') ||
+		(r >= 'A' && r <= 'Z')
+}
