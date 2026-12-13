@@ -723,6 +723,38 @@ CI run #12 后端测试失败于 `TestSecurityAccountDeletionConcurrentRequestsH
 
 ---
 
+## 修改 23:Seedance 显式分辨率不合法时返回 400,不再静默回退默认档
+
+**类型**:修改源码(任务插件)+ 测试/文档
+**日期**:2026-12-13
+**文件**:`plugins/tasks/doubao/plugin.js`、`plugins/doubao_responses_test.go`、`docs/video-api.md`
+
+**内容**
+
+1. `videoResolution()` 区分“未传”和“传了但不合法”:
+   - 两个字段都未传:保持按模型默认档(有 1080p 取 1080p,否则取最后一档),不报错;
+   - 显式传了但既不是已知档位也不是合法 WxH(正整数宽高,支持 `x`/`×`/`*`):抛错,错误信息带该模型允许的档位列表;
+   - 合法 WxH 仍按现有逻辑换算档位;换算后该模型不支持仍按原行为报错。
+2. 测试补 5 个用例:无字段默认档(720p / 1080p 各一)、非法档位 `999p`、非法尺寸 `1280x`、合法 `1280x720` 换算,原有不支持档位用例保留。
+3. 文档补充 400 约束与常见问题。
+
+**原因**
+
+线上实测 `size=999p` 能提交成功并按 720p 预算跑完,用户参数写错却没有任何提示;显式非法值应快速失败,避免按用户没有选择的档位计费。
+
+**影响**
+
+- 只影响 Seedance 参数校验:显式非法 `resolution`/`size` 从“静默默认档”改为 400;未传字段、合法档位、合法 WxH 行为不变。
+- Sora 与其它任务插件不受影响。
+
+**验证**
+
+- `go build ./...` 通过;`go test ./plugins -count=1` 通过(含新增用例)。
+- root(`-p 2`)、`relaykit`、`tokenkit` 全量测试通过(待回填)。
+- 尚未 push。
+
+---
+
 ## 新增的本地部署文件
 
 以下文件为本 fork 新增,不属于上游:
@@ -793,3 +825,4 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-11-26 | `v1.0.0-rc.43+fd3919d` | 修改 20;修复 run #12 并发删除用例失败(deferred BEGIN 快照冲突),补 `AcSearchWholeWord` 回归测试;基于同事 `346f042`;CI run #13 构建成功,镜像 tag `v1.0.0-rc.43_fd3919d`,digest `sha256:dbb40f6810dfe427c6c2bbe96cf13c04b1f5135ef457a1e7c4b504917a583577`,待部署 |
 | 2026-12-13 | 待构建 | 修改 21;新增视频 API 客户接入文档 `docs/video-api.md`,尚未 push |
 | 2026-12-13 | 待构建 | 修改 22;价格展示去掉 tiered_expr 模型的 37.5 兜底 ratio,未 push |
+| 2026-12-13 | 待构建 | 修改 23;Seedance 显式非法分辨率返回 400,未 push |
