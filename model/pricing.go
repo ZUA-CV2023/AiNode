@@ -32,7 +32,7 @@ type Pricing struct {
 	Tags                   string                               `json:"tags,omitempty"`
 	VendorID               int                                  `json:"vendor_id,omitempty"`
 	QuotaType              int                                  `json:"quota_type"`
-	ModelRatio             float64                              `json:"model_ratio"`
+	ModelRatio             *float64                             `json:"model_ratio,omitempty"`
 	ModelPrice             float64                              `json:"model_price"`
 	OwnerBy                string                               `json:"owner_by"`
 	CompletionRatio        float64                              `json:"completion_ratio"`
@@ -343,15 +343,43 @@ func updatePricing() {
 			pricing.Tags = meta.Tags
 			pricing.VendorID = meta.VendorID
 		}
+		// Billing mode decides whether a ratio is meaningful at all. An
+		// expression-billed model must not surface the engine-wide 37.5 self-use
+		// fallback as its price.
+		billingMode := billing_setting.GetBillingMode(model)
+		billingExpr, hasBillingExpr := billing_setting.GetBillingExpr(model)
+		if billingMode != billing_setting.BillingModeTieredExpr {
+			if target, resolved := ResolveTaskModelAlias(pluginGeneration, model); resolved && target.Declared != "" {
+				if tailMode := billing_setting.GetBillingMode(target.Declared); tailMode == billing_setting.BillingModeTieredExpr {
+					billingMode = tailMode
+					if expr, ok := billing_setting.GetBillingExpr(target.Declared); ok {
+						billingExpr, hasBillingExpr = expr, true
+					}
+				}
+			}
+		}
+		billedByExpr := billingMode == billing_setting.BillingModeTieredExpr
+		if billedByExpr && hasBillingExpr && strings.TrimSpace(billingExpr) != "" {
+			pricing.BillingMode = billingMode
+			pricing.BillingExpr = billingExpr
+		}
+
 		modelPrice, findPrice := ratio_setting.GetModelPrice(model, false)
 		if findPrice {
 			pricing.ModelPrice = modelPrice
 			pricing.QuotaType = 1
 		} else {
-			modelRatio, _, _ := ratio_setting.GetModelRatio(model)
-			pricing.ModelRatio = modelRatio
-			pricing.CompletionRatio = ratio_setting.GetCompletionRatio(model)
 			pricing.QuotaType = 0
+			pricing.CompletionRatio = ratio_setting.GetCompletionRatio(model)
+			if billedByExpr {
+				// Only an explicitly configured ratio is a real fallback price.
+				if modelRatio, ok, _ := ratio_setting.GetModelRatio(model); ok && ratio_setting.HasConfiguredModelRatio(model) {
+					pricing.ModelRatio = &modelRatio
+				}
+			} else {
+				modelRatio, _, _ := ratio_setting.GetModelRatio(model)
+				pricing.ModelRatio = &modelRatio
+			}
 		}
 		if cacheRatio, ok := ratio_setting.GetCacheRatio(model); ok {
 			pricing.CacheRatio = &cacheRatio
@@ -369,19 +397,6 @@ func updatePricing() {
 		if ratio_setting.ContainsAudioCompletionRatio(model) {
 			audioCompletionRatio := ratio_setting.GetAudioCompletionRatio(model)
 			pricing.AudioCompletionRatio = &audioCompletionRatio
-		}
-		if billingMode := billing_setting.GetBillingMode(model); billingMode == "tiered_expr" {
-			if expr, ok := billing_setting.GetBillingExpr(model); ok && strings.TrimSpace(expr) != "" {
-				pricing.BillingMode = billingMode
-				pricing.BillingExpr = expr
-			}
-		} else if target, resolved := ResolveTaskModelAlias(pluginGeneration, model); resolved && target.Declared != "" {
-			if tailMode := billing_setting.GetBillingMode(target.Declared); tailMode == "tiered_expr" {
-				if expr, ok := billing_setting.GetBillingExpr(target.Declared); ok && strings.TrimSpace(expr) != "" {
-					pricing.BillingMode = tailMode
-					pricing.BillingExpr = expr
-				}
-			}
 		}
 		usageModel := model
 		plugin, ok := pluginGeneration.GetByModel(model)

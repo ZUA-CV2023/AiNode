@@ -44,6 +44,56 @@ func TestPricingSyncExpressionPriority(t *testing.T) {
 	}
 }
 
+func TestEffectivePricingSyncDataDropsRatioCoveredByExpression(t *testing.T) {
+	cases := []struct {
+		name       string
+		data       map[string]any
+		wantRatios bool
+		wantModes  string
+	}{
+		{
+			name: "expression without body never syncs the 37.5 fallback",
+			data: map[string]any{
+				"model_ratio":      map[string]float64{"m": 37.5},
+				"completion_ratio": map[string]float64{"m": 1},
+				"billing_mode":     map[string]string{"m": "tiered_expr"},
+				"billing_expr":     map[string]string{"m": " "},
+			},
+			wantRatios: false,
+		},
+		{
+			name: "active expression hides numeric prices",
+			data: map[string]any{
+				"model_ratio":      map[string]float64{"m": 37.5},
+				"completion_ratio": map[string]float64{"m": 1},
+				"billing_mode":     map[string]string{"m": "tiered_expr"},
+				"billing_expr":     map[string]string{"m": `tier("base", p * 2)`},
+			},
+			wantRatios: false,
+			wantModes:  "tiered_expr",
+		},
+		{
+			name: "plain ratio model keeps its ratio",
+			data: map[string]any{
+				"model_ratio":      map[string]float64{"m": 3},
+				"completion_ratio": map[string]float64{"m": 2},
+			},
+			wantRatios: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := effectivePricingSyncData(tc.data)
+			ratios := valueMap(got["model_ratio"])
+			_, hasRatio := ratios["m"]
+			assert.Equal(t, tc.wantRatios, hasRatio)
+			if tc.wantModes != "" {
+				assert.Equal(t, tc.wantModes, valueMap(got["billing_mode"])["m"])
+			}
+		})
+	}
+}
+
 func TestRatioConfigExportsEffectiveExpressions(t *testing.T) {
 	before := config.GlobalConfig.ExportAllConfigs()
 	expose := ratio_setting.IsExposeRatioEnabled()

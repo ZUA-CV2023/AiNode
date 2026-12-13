@@ -168,6 +168,13 @@ export function ModelPriceCell(props: {
       caption += ` · ${t('{{count}} tiers', { count: dynamic.tierCount })}`
     }
   } else {
+    if (props.model.billing_mode === 'tiered_expr') {
+      return (
+        <span className='text-muted-foreground text-sm'>
+          {t('Expression pricing')}
+        </span>
+      )
+    }
     if (isUnconfiguredTaskUsageModel(props.model)) {
       return (
         <span className='text-muted-foreground text-sm'>

@@ -55,12 +55,13 @@ export function getUpstreamDisplayName(
 export function getSyncPriceKind(
   values?: PricingSyncValues
 ): 'expression' | 'request' | 'token' | 'unset' {
-  if (
-    values?.billing_mode === 'tiered_expr' &&
-    typeof values.billing_expr === 'string' &&
-    values.billing_expr.trim()
-  ) {
-    return 'expression'
+  if (values?.billing_mode === 'tiered_expr') {
+    // Expression billing never falls back to a ratio: without an expression
+    // there is no price to compare, so the 37.5 self-use default must not be
+    // shown as a configured token price.
+    return typeof values.billing_expr === 'string' && values.billing_expr.trim()
+      ? 'expression'
+      : 'unset'
   }
   if (typeof values?.model_price === 'number') return 'request'
   if (typeof values?.model_ratio === 'number') return 'token'
@@ -132,7 +133,7 @@ export function getSyncExpressionPricing(expression: string, t: (key: string) =>
   const config = tryParseVisualConfig(billingExpr)
   if (!config) return null
   // Do not turn malformed or overflowing upstream numbers into free prices.
-  const body = billingExpr.replace(/"(?:\\.|[^"\\])*"/g, '')
+  const body = billingExpr.replaceAll(/"(?:\\.|[^"\\])*"/g, '')
   for (const match of body.matchAll(/\*\s*([+\-\d.eE]+)/g)) {
     if (!Number.isFinite(Number(match[1])) || Number(match[1]) < 0) return null
   }
@@ -149,7 +150,7 @@ export function getSyncExpressionPricing(expression: string, t: (key: string) =>
       ).join(' ∧ '),
       lines: fields.map((field) => ({
         label: t(field.shortLabel),
-        value: `$${formatPricingNumber(Number(tier[field.tierField!]))}`,
+        value: `$${formatPricingNumber(Number(tier[field.tierField as string]))}`,
       })),
     })),
   }

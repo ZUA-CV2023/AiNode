@@ -66,7 +66,11 @@ export type PricingModel = {
   vendor_icon?: string
   vendor_description?: string
   quota_type: number
-  model_ratio: number
+  /**
+   * Token ratio. Absent for expression-billed models, where the engine-wide
+   * 37.5 self-use fallback is not a price.
+   */
+  model_ratio?: number
   completion_ratio: number
   model_price?: number
   cache_ratio?: number | null

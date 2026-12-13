@@ -192,6 +192,11 @@ func effectiveModelPricing(values map[string]map[string]any, name string) Pricin
 				result["billing_setting.billing_expr"] = expression
 			}
 		}
+		// The engine-wide self-use 37.5 ratio is not this model's price; only an
+		// explicitly stored ratio may be shown next to an expression.
+		if _, configured := result["ModelRatio"]; !configured {
+			delete(result, "ModelRatio")
+		}
 		return result
 	}
 	if _, exists := result["ModelPrice"]; exists {
