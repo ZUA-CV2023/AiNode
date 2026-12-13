@@ -408,17 +408,23 @@ function videoProfile(ctx) {
 // Resolution tier the reservation is estimated at: the requested tier or the
 // tier of a WxH size, rejecting tiers the model does not offer. A request that
 // leaves the resolution to Ark reserves the model's highest tier up to 1080p;
-// completion overlays the delivered resolution.
+// completion overlays the delivered resolution. A supplied value that is
+// neither a known tier nor a concrete WxH size is rejected instead of being
+// silently treated as "unset".
 function videoResolution(ctx) {
   const req = ctx.requestBody || {};
   const metadata = req.metadata || {};
   const profile = videoProfile(ctx);
-  const raw = trimmed(metadata.resolution || req.size).toLowerCase();
-  const recognized = SEEDANCE_RESOLUTIONS.includes(raw) || raw.replace("*", "x").split("x").length === 2;
-  if (!recognized) return profile.resolutions.includes("1080p") ? "1080p" : profile.resolutions[profile.resolutions.length - 1];
+  const model = trimmed(ctx.upstreamModel || ctx.model);
+  const requested = trimmed(metadata.resolution || req.size);
+  if (!requested) return profile.resolutions.includes("1080p") ? "1080p" : profile.resolutions[profile.resolutions.length - 1];
+  const raw = requested.toLowerCase();
+  const dimension = /^[1-9]\d*\s*[x×*]\s*[1-9]\d*$/.test(raw);
+  if (!SEEDANCE_RESOLUTIONS.includes(raw) && !dimension)
+    throw new Error(model + " resolution must be one of " + profile.resolutions.join(", "));
   const resolution = normalizeResolution(raw);
   if (!profile.resolutions.includes(resolution))
-    throw new Error(trimmed(ctx.upstreamModel || ctx.model) + " resolution must be one of " + profile.resolutions.join(", "));
+    throw new Error(model + " resolution must be one of " + profile.resolutions.join(", "));
   return resolution;
 }
 
