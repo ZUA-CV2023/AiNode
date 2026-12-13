@@ -657,6 +657,33 @@ CI run #12 后端测试失败于 `TestSecurityAccountDeletionConcurrentRequestsH
 
 ---
 
+## 修改 21:新增视频 API 客户接入文档
+
+**类型**:新增文件(文档)
+**日期**:2026-12-13
+**文件**:`docs/video-api.md`
+
+**内容**
+
+面向客户的 `/v1/videos` 接入文档:鉴权、提交与轮询、Sora 与 Seedance 参数差异、错误码、计费口径(预扣与差额结算)、完整 curl 示例与常见问题。
+
+**原因**
+
+客户接入视频生成接口需要一份不依赖源码的协议说明;原仓库只有鉴权文档,没有视频接口文档。
+
+**影响**
+
+- 纯新增文档,不改任何代码、配置或接口行为,不影响上游合并。
+- 价格只写口径与公式,不固化具体单价,避免与后台配置脱节。
+
+**验证**
+
+- 字段、状态机、错误码与计费路径逐项对照当前实现(插件 `plugins/tasks/sora/plugin.js`、`plugins/tasks/doubao/plugin.js`,路由 `router/task-plugin-protocol-router.go`,计费 `relay/relay_task.go`、`service/task_polling.go`)。
+- 示例 JSON 与 curl 已人工校对,未实际调用线上接口。
+- 尚未 push。
+
+---
+
 ## 新增的本地部署文件
 
 以下文件为本 fork 新增,不属于上游:
@@ -725,3 +752,4 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-11-20 | 待构建 | 修改 18;后台反馈列表/详情显示用户身份,随 `a905274` 推送 |
 | 2026-11-20 | `v1.0.0-rc.43+fd777f0` | 修改 19;修复 run #9/#10 暴露的路由规则、测试库 DSN 与 `_txlock` 死锁问题;CI run #11 构建成功,镜像 tag `v1.0.0-rc.43_fd777f0`,digest `sha256:0a26c5f9bad2ded187994704ddba85a9c467a12e277eb0660da6274b45f7b9cf`,待部署 |
 | 2026-11-26 | `v1.0.0-rc.43+fd3919d` | 修改 20;修复 run #12 并发删除用例失败(deferred BEGIN 快照冲突),补 `AcSearchWholeWord` 回归测试;基于同事 `346f042`;CI run #13 构建成功,镜像 tag `v1.0.0-rc.43_fd3919d`,digest `sha256:dbb40f6810dfe427c6c2bbe96cf13c04b1f5135ef457a1e7c4b504917a583577`,待部署 |
+| 2026-12-13 | 待构建 | 修改 21;新增视频 API 客户接入文档 `docs/video-api.md`,尚未 push |
