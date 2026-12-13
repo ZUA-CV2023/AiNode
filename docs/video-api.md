@@ -99,6 +99,7 @@ Seedance 使用说明：
 - 参考视频通过 `metadata.content` 传入，例如 `{"type":"video_url","video_url":{"url":"https://.../input.mp4"}}`；带参考视频时按视频生视频计费。
 - `prompt` 在有参考图片/视频时可以省略；纯文生视频时必填。
 - 不传 `resolution`/`size` 时，按模型支持的最高可用档位预估计费（fast/mini 为 720p，其余最高到 1080p），完成后按实际输出多退少补。
+- `resolution`/`size` 显式传了就必须是该模型支持的档位，或合法的 `宽x高`（如 `1280x720`）；写错（如 `999p`、`1280x`）会直接返回 `400`，错误信息会列出该模型允许的档位，不会静默按默认档计费。
 - 不支持 Sora 的 `input_reference` 文件上传语义；图生视频请用 `images` 或 `metadata.content`。
 
 Seedance 图生视频示例：
@@ -285,7 +286,7 @@ Authorization: Bearer sk-your-api-key
 
 | HTTP | 常见 `code` | 含义与处理 |
 | --- | --- | --- |
-| `400` | `invalid_request_error` | 参数不合法、模型不支持、Seedance 传了 multipart 文件等；修正请求后重试 |
+| `400` | `invalid_request_error` | 参数不合法、模型不支持、Seedance 分辨率档位写错/不受支持、传了 multipart 文件等；修正请求后重试 |
 | `400` | `sensitive_words_detected` | 触发本地敏感词拦截，未发往上游、不扣费；调整提示词 |
 | `400` | `model_price_error` | 模型价格/计费表达式未配置或与用量字段不匹配；联系管理员 |
 | `400` | `task_not_exist` | 查询的任务不存在或不属于当前账号 |
@@ -410,6 +411,9 @@ curl -sS -X POST "$BASE/v1/videos" \
 
 **Q：Seedance 能不能直接上传图片文件？**
 不能。`/v1/videos` 对 Seedance 只接受 URL；请先把图片上传到上游可访问的对象存储，再通过 `images` 或 `metadata.content` 传 URL。Sora 支持 `input_reference` 文件上传。
+
+**Q：Seedance 分辨率写错了会怎样？**
+会返回 `400`，错误信息列出该模型允许的档位（如 `doubao-seedance-2-0-mini-260615 resolution must be one of 480p, 720p`）。只有完全不传 `resolution`/`size` 时才会按默认档预估计费。
 
 **Q：同一个提示词两次提交会去重吗？**
 不会。每次提交都会创建独立任务并分别计费。
