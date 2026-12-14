@@ -555,6 +555,9 @@ func TokenAuth() func(c *gin.Context) {
 			parts = strings.Split(key, "-")
 			key = parts[0]
 		}
+		// Only a credential that was actually supplied may count towards the
+		// invalid-token window; a request without any key keeps the plain 401.
+		tokenProvided := strings.TrimSpace(key) != ""
 		token, err := model.ValidateUserToken(key)
 		if token != nil {
 			id := c.GetInt("id")
@@ -568,6 +571,9 @@ func TokenAuth() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, http.StatusInternalServerError,
 					common.TranslateMessage(c, i18n.MsgDatabaseError))
 			} else {
+				if tokenProvided && authFailureRateLimitExceeded(c) {
+					return
+				}
 				abortWithOpenAiMessage(c, http.StatusUnauthorized,
 					common.TranslateMessage(c, i18n.MsgTokenInvalid))
 			}

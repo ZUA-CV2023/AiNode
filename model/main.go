@@ -63,6 +63,13 @@ func initCol() {
 	}
 }
 
+// InitColumnNames initializes the dialect-specific column names. InitDB does
+// this automatically; tests and callers that assign DB directly must call it
+// once so generated queries use the right identifier quoting.
+func InitColumnNames() {
+	initCol()
+}
+
 var DB *gorm.DB
 
 var LOG_DB *gorm.DB

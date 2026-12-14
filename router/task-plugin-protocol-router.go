@@ -18,6 +18,7 @@ func SetTaskPluginProtocolRouter(router *gin.Engine) {
 				if err != nil {
 					panic(err)
 				}
+				handlers = append([]gin.HandlerFunc{middleware.RelayRateLimit()}, handlers...)
 				router.Handle(method, operation.Path, handlers...)
 			}
 		}

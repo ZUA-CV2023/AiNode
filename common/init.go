@@ -141,6 +141,13 @@ func InitEnv() {
 	SearchRateLimitEnable = GetEnvOrDefaultBool("SEARCH_RATE_LIMIT_ENABLE", true)
 	SearchRateLimitNum = GetEnvOrDefault("SEARCH_RATE_LIMIT", 10)
 	SearchRateLimitDuration = int64(GetEnvOrDefault("SEARCH_RATE_LIMIT_DURATION", 60))
+
+	RelayRateLimitEnable = GetEnvOrDefaultBool("RELAY_RATE_LIMIT_ENABLE", true)
+	RelayRateLimitNum = GetEnvOrDefault("RELAY_RATE_LIMIT", 600)
+	RelayRateLimitDuration = int64(GetEnvOrDefault("RELAY_RATE_LIMIT_DURATION", 60))
+
+	AuthFailureRateLimitNum = GetEnvOrDefault("AUTH_FAILURE_RATE_LIMIT", 30)
+	AuthFailureRateLimitDuration = int64(GetEnvOrDefault("AUTH_FAILURE_RATE_LIMIT_DURATION", 60))
 	initConstantEnv()
 }
 

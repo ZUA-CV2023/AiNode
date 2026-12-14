@@ -8,12 +8,21 @@ import (
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
 )
 
 const redisRateLimitNamespace = "rateLimit:v2"
+
+// Relay and invalid-token limits keep their own marks so they never consume the
+// dashboard GlobalAPIRateLimit bucket, even when they share an IP.
+const (
+	relayRateLimitMark       = "RL"
+	authFailureRateLimitMark = "AF"
+)
 
 // Redis rate limiting intentionally uses a fixed window. The single Lua script
 // makes increment, expiry, and the limit decision atomic, while retaining the
@@ -143,6 +152,98 @@ func writeRateLimited(c *gin.Context, retryAfterSeconds int64) {
 	}
 	c.Status(http.StatusTooManyRequests)
 	c.Abort()
+}
+
+// rateLimitWindowMinutes rounds the configured window up to whole minutes for
+// the shared "rate_limit.reached" message.
+func rateLimitWindowMinutes(seconds int64) int64 {
+	if seconds <= 60 {
+		return 1
+	}
+	return (seconds + 59) / 60
+}
+
+// writeOpenAIRateLimited rejects a relay request with the OpenAI-compatible
+// error body plus Retry-After.
+func writeOpenAIRateLimited(c *gin.Context, retryAfterSeconds int64, maxRequestNum int, duration int64) {
+	if retryAfterSeconds > 0 {
+		c.Header("Retry-After", strconv.FormatInt(retryAfterSeconds, 10))
+	}
+	abortWithOpenAiMessage(
+		c,
+		http.StatusTooManyRequests,
+		i18n.T(c, i18n.MsgRateLimitReached, map[string]any{
+			"Minutes": rateLimitWindowMinutes(duration),
+			"Max":     maxRequestNum,
+		}),
+		types.ErrorCodeRateLimitExceeded,
+	)
+}
+
+// RelayRateLimit rate limits the relay API surface per client IP. It has its own
+// bucket (mark RL) so /api traffic and relay traffic do not consume each other.
+func RelayRateLimit() func(c *gin.Context) {
+	if !common.RelayRateLimitEnable || common.RelayRateLimitNum <= 0 || common.RelayRateLimitDuration <= 0 {
+		return defNext
+	}
+	if common.RedisEnabled {
+		return func(c *gin.Context) {
+			allowed, _, ttlSeconds, err := redisFixedWindowTake(
+				c.Request.Context(),
+				redisIPRateLimitKey(relayRateLimitMark, c.ClientIP()),
+				common.RelayRateLimitNum,
+				common.RelayRateLimitDuration,
+			)
+			if err != nil {
+				logger.LogError(c.Request.Context(), common.LogText("relay rate limit check failed: %v", err))
+				c.Status(http.StatusInternalServerError)
+				c.Abort()
+				return
+			}
+			if !allowed {
+				writeOpenAIRateLimited(c, ttlSeconds, common.RelayRateLimitNum, common.RelayRateLimitDuration)
+			}
+		}
+	}
+	inMemoryRateLimiter.Init(common.RateLimitKeyExpirationDuration)
+	return func(c *gin.Context) {
+		if !inMemoryRateLimiter.Request(relayRateLimitMark+c.ClientIP(), common.RelayRateLimitNum, common.RelayRateLimitDuration) {
+			writeOpenAIRateLimited(c, common.RelayRateLimitDuration, common.RelayRateLimitNum, common.RelayRateLimitDuration)
+		}
+	}
+}
+
+// authFailureRateLimitExceeded counts one invalid-token attempt for the client
+// IP and reports whether the IP is now over its window. Requests without a
+// credential must not call this: they keep the plain 401 semantics.
+func authFailureRateLimitExceeded(c *gin.Context) bool {
+	if common.AuthFailureRateLimitNum <= 0 || common.AuthFailureRateLimitDuration <= 0 {
+		return false
+	}
+	if common.RedisEnabled {
+		allowed, _, ttlSeconds, err := redisFixedWindowTake(
+			c.Request.Context(),
+			redisIPRateLimitKey(authFailureRateLimitMark, c.ClientIP()),
+			common.AuthFailureRateLimitNum,
+			common.AuthFailureRateLimitDuration,
+		)
+		if err != nil {
+			// A broken limiter must not turn authentication into an outage.
+			logger.LogError(c.Request.Context(), common.LogText("auth failure rate limit check failed: %v", err))
+			return false
+		}
+		if allowed {
+			return false
+		}
+		writeOpenAIRateLimited(c, ttlSeconds, common.AuthFailureRateLimitNum, common.AuthFailureRateLimitDuration)
+		return true
+	}
+	inMemoryRateLimiter.Init(common.RateLimitKeyExpirationDuration)
+	if inMemoryRateLimiter.Request(authFailureRateLimitMark+c.ClientIP(), common.AuthFailureRateLimitNum, common.AuthFailureRateLimitDuration) {
+		return false
+	}
+	writeOpenAIRateLimited(c, common.AuthFailureRateLimitDuration, common.AuthFailureRateLimitNum, common.AuthFailureRateLimitDuration)
+	return true
 }
 
 func rateLimitFactory(maxRequestNum int, duration int64, mark string) func(c *gin.Context) {

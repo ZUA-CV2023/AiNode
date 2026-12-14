@@ -241,6 +241,17 @@ var (
 	SearchRateLimitEnable         = true
 	SearchRateLimitNum            = 10
 	SearchRateLimitDuration int64 = 60
+
+	// Per-IP global relay limit for the /v1 (and /v1beta) API surface. It uses a
+	// dedicated bucket so it never consumes the dashboard GlobalAPI budget.
+	RelayRateLimitEnable   bool
+	RelayRateLimitNum      int
+	RelayRateLimitDuration int64
+
+	// Per-IP invalid-token limiter. It only counts 401 responses for requests
+	// that actually carried a token; missing credentials keep the plain 401.
+	AuthFailureRateLimitNum      int
+	AuthFailureRateLimitDuration int64
 )
 
 var RateLimitKeyExpirationDuration = 20 * time.Minute

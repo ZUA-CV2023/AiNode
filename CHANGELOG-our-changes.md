@@ -755,6 +755,40 @@ CI run #12 后端测试失败于 `TestSecurityAccountDeletionConcurrentRequestsH
 
 ---
 
+## 修改 24:/v1 中转入口按 IP 全局限流 + 无效令牌限流
+
+**类型**:修改源码(后端)
+**日期**:2026-12-14
+**文件**:`common/constants.go`、`common/init.go`、`middleware/rate-limit.go`、`middleware/auth.go`、`middleware/relay_rate_limit_test.go`(新增)、`middleware/auth_test.go`、`model/main.go`、`relaykit/types/error.go`、`router/relay-router.go`、`router/video-router.go`、`router/task-router.go`、`router/task-plugin-protocol-router.go`、`docs/rate-limiting.md`(新增)、`.env.example`
+
+**内容**
+
+1. 新增按客户端 IP 的中转全局限流,独立桶 mark `RL`,不消耗 `/api` 的 `GA` 桶。覆盖 `/v1/models`、`/v1beta` models、`/v1` 全部中转路由、`/v1/video/*`、`/v1/videos/*`、`/v1/tasks/*` 以及任务插件协议入口(`/v1/videos`、`/v1/images/*`、`/v1/responses`)。
+2. `TokenAuth` 在令牌校验失败、即将返回 401 时按客户端 IP 计入失败窗口;超过阈值返回 429。仅统计“确实携带了 token”的请求:不带 token 仍返回 401 不计数,用户封禁(403)、数据库错误(500)不计数。缺失凭据的普通 401 语义不变。
+3. 新增环境变量:`RELAY_RATE_LIMIT_ENABLE`(默认 true)、`RELAY_RATE_LIMIT`(600)、`RELAY_RATE_LIMIT_DURATION`(60s)、`AUTH_FAILURE_RATE_LIMIT`(30)、`AUTH_FAILURE_RATE_LIMIT_DURATION`(60s)。
+4. 429 响应使用 OpenAI 兼容错误体并带 `Retry-After`:内存模式用完整窗口长度,Redis 模式用剩余 TTL;新增错误码 `rate_limit_exceeded`。
+5. 内存与 Redis 两条路径均实现。Redis 异常时:中转限流沿用既有 500 行为,无效令牌限流记录日志后放行(fail open),避免鉴权整体不可用。
+6. `model.InitColumnNames()` 暴露列名初始化,供直接赋值 `model.DB` 的测试使用;测试 setup 补 `tokens` 表迁移。
+
+**原因**
+
+线上 `/v1` 没有全局限流,无效令牌的 401 路径也不限流,存在被暴力扫描 API Key 与打满中转入口的风险。
+
+**影响**
+
+- 只影响中转入口的准入;`GlobalAPIRateLimit`、`ModelRequestRateLimit`、计费与业务逻辑均未改变。
+- 多节点无 Redis 时每个节点独立计数,实际总阈值约为单节点阈值 × 节点数。
+- 参数在启动时读取,修改后需重启生效。
+
+**验证**
+
+- `go build ./...`、`go vet ./...` 通过。
+- `go test ./middleware ./router -count=1` 通过;新增单测覆盖:阈值内通过、超阈值 429 + `Retry-After`、窗口过期恢复、无效令牌 401→429 切换、无 token 仍 401、内存与 Redis 双模式、禁用时放行。
+- 本地起服务实测(`RELAY_RATE_LIMIT=3`):`/v1/models` 连续前 3 次 401,第 4 次 429(`Retry-After: 60`,`code: rate_limit_exceeded`);`AUTH_FAILURE_RATE_LIMIT=2` 时无效令牌前 2 次 401,第 3 次 429,无 token 仍 401。
+- 尚未 push。
+
+---
+
 ## 新增的本地部署文件
 
 以下文件为本 fork 新增,不属于上游:
@@ -826,3 +860,4 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-12-13 | 待构建 | 修改 21;新增视频 API 客户接入文档 `docs/video-api.md`,尚未 push |
 | 2026-12-13 | 待构建 | 修改 22;价格展示去掉 tiered_expr 模型的 37.5 兜底 ratio,未 push |
 | 2026-12-13 | 待构建 | 修改 23;Seedance 显式非法分辨率返回 400,未 push |
+| 2026-12-14 | 待构建 | 修改 24;/v1 中转入口按 IP 全局限流 + 无效令牌限流,未 push |
