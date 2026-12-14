@@ -789,6 +789,38 @@ CI run #12 后端测试失败于 `TestSecurityAccountDeletionConcurrentRequestsH
 
 ---
 
+## 修改 25:全局 footer 增加「联系我们」入口与弹窗
+
+**类型**:修改源码(前端)+ 新增文件
+**日期**:2026-12-14
+**文件**:`web/src/components/layout/components/footer.tsx`、`web/src/features/contact/constants.ts`(新增)、`contact-button.tsx`(新增)、`contact-dialog.tsx`(新增)、`web/src/features/contact/__tests__/contact-dialog.test.tsx`(新增)、`web/scripts/add-missing-keys.mjs`、7 个 `web/src/i18n/locales/*.json`
+
+**内容**
+
+1. 全局 footer 增加「联系我们」入口,自定义 footer HTML 与默认 footer 两种形态都覆盖。
+2. 点击打开弹窗:二维码区域先显示虚线框 +「二维码待补充」(不使用假二维码图),图片路径抽为常量 `/contact-qr.png`,以后只换文件;邮箱 `2595170717@qq.com`(mailto)、电话 `13938123229`(tel)各一行。
+3. 弹窗沿用项目 `Dialog` 封装,支持右上角关闭、点遮罩、ESC 关闭;基础弹窗自带移动端 `max-w-[calc(100%-2rem)]` 与 `max-h` 滚动约束,不超出屏幕。
+4. 新增 i18n 键 `Contact us`、`Phone`、`QR code to be added`,7 个语言全部补齐(中英及 zh-TW/fr/ja/ru/vi)。
+5. 顺带修复 footer 中既有的 2 处 `react/no-array-index-key` lint error,行为不变。
+
+**原因**
+
+线上缺少统一的联系方式入口,用户只能从文档找支持渠道;footer 弹窗可以全站触达,二维码后续替换成本最低。
+
+**影响**
+
+- 只影响前端 footer 与新增弹窗,不改路由、计费或其它页面逻辑。
+- 二维码正式图未到位前保持占位文案,避免误导用户扫码。
+
+**验证**
+
+- `bun run typecheck` 通过;变更文件 scoped `oxlint` 0 error(残留 1 个既有 `dangerouslySetInnerHTML` warning,属管理员自定义 footer HTML 能力)。
+- `bun run test` 全量通过(181 文件、2196 用例);新增 4 个弹窗测试:内容与 mailto/tel、关闭按钮、ESC、遮罩点击。
+- `bun run build` 通过。
+- 尚未 push。
+
+---
+
 ## 新增的本地部署文件
 
 以下文件为本 fork 新增,不属于上游:
@@ -861,3 +893,4 @@ REGISTRY=<registry地址> NAMESPACE=<命名空间> ./build-image.sh --push
 | 2026-12-13 | 待构建 | 修改 22;价格展示去掉 tiered_expr 模型的 37.5 兜底 ratio,未 push |
 | 2026-12-13 | 待构建 | 修改 23;Seedance 显式非法分辨率返回 400,未 push |
 | 2026-12-14 | 待构建 | 修改 24;/v1 中转入口按 IP 全局限流 + 无效令牌限流,未 push |
+| 2026-12-14 | 待构建 | 修改 25;全局 footer 增加「联系我们」入口与弹窗,未 push |

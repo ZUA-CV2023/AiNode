@@ -716,6 +716,48 @@ for (const [locale, translations] of Object.entries(feedbackIdentityKeys)) {
   Object.assign(newKeys[locale], translations)
 }
 
+const contactKeys = {
+  en: {
+    'Contact us': 'Contact us',
+    Phone: 'Phone',
+    'QR code to be added': 'QR code to be added',
+  },
+  zh: {
+    'Contact us': '联系我们',
+    Phone: '电话',
+    'QR code to be added': '二维码待补充',
+  },
+  'zh-TW': {
+    'Contact us': '聯絡我們',
+    Phone: '電話',
+    'QR code to be added': '二維碼待補充',
+  },
+  fr: {
+    'Contact us': 'Contactez-nous',
+    Phone: 'Téléphone',
+    'QR code to be added': 'QR code à ajouter',
+  },
+  ja: {
+    'Contact us': 'お問い合わせ',
+    Phone: '電話',
+    'QR code to be added': 'QRコードは準備中です',
+  },
+  ru: {
+    'Contact us': 'Связаться с нами',
+    Phone: 'Телефон',
+    'QR code to be added': 'QR-код будет добавлен',
+  },
+  vi: {
+    'Contact us': 'Liên hệ',
+    Phone: 'Điện thoại',
+    'QR code to be added': 'Mã QR sẽ được bổ sung',
+  },
+}
+
+for (const [locale, translations] of Object.entries(contactKeys)) {
+  Object.assign(newKeys[locale], translations)
+}
+
 async function main() {
   let totalAdded = 0
 
